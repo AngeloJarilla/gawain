@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Google Trends Analytics Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-[#0f172a] text-white min-h-screen">
+  <div class="max-w-7xl mx-auto px-6 py-8">
+
+    <div class="mb-8">
+      <h1 class="text-4xl font-bold mb-2">Google Trends Analytics</h1>
+      <p class="text-gray-400">Search Volume • Trend Breakdown • Search Interest • Google Trends Change Analytics</p>
+    </div>
+
+    <div class="bg-[#111827] rounded-2xl p-6 shadow-2xl border border-gray-800">
+      <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+        <div>
+          <label class="block mb-2 text-sm text-gray-300">Keyword Search</label>
+          <input id="keywordInput" type="text" placeholder="Ex. SM, Gen Z, AI"
+            class="w-full bg-[#1f2937] border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-blue-500">
+        </div>
+
+        <div>
+          <label class="block mb-2 text-sm text-gray-300">Start Date</label>
+          <input id="startDate" type="date"
+            class="w-full bg-[#1f2937] border border-gray-700 rounded-xl px-4 py-3">
+        </div>
+
+        <div>
+          <label class="block mb-2 text-sm text-gray-300">End Date</label>
+          <input id="endDate" type="date"
+            class="w-full bg-[#1f2937] border border-gray-700 rounded-xl px-4 py-3">
+        </div>
+
+        <div>
+          <label class="block mb-2 text-sm text-gray-300">Regions</label>
+          <select id="regionSelect" multiple
+            class="w-full h-[120px] bg-[#1f2937] border border-gray-700 rounded-xl px-4 py-3">
+            <option>NCR</option>
+            <option>North Luzon</option>
+            <option>South Luzon</option>
+            <option>Visayas</option>
+            <option>Mindanao</option>
+          </select>
+        </div>
+
+      </div>
+
+      <button id="searchBtn"
+        class="mt-6 bg-blue-600 hover:bg-blue-700 transition px-6 py-3 rounded-xl font-semibold">
+        Analyze Trends
+      </button>
+    </div>
+
+    <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+
+      <div class="bg-[#111827] p-6 rounded-2xl border border-gray-800">
+        <p class="text-gray-400 text-sm">Search Volume</p>
+        <h2 id="searchVolume" class="text-3xl font-bold mt-2">0</h2>
+      </div>
+
+      <div class="bg-[#111827] p-6 rounded-2xl border border-gray-800">
+        <p class="text-gray-400 text-sm">Search Interest</p>
+        <h2 id="searchInterest" class="text-3xl font-bold mt-2">0%</h2>
+      </div>
+
+      <div class="bg-[#111827] p-6 rounded-2xl border border-gray-800">
+        <p class="text-gray-400 text-sm">Trend Change</p>
+        <h2 id="trendChange" class="text-3xl font-bold mt-2">0%</h2>
+      </div>
+
+      <div class="bg-[#111827] p-6 rounded-2xl border border-gray-800">
+        <p class="text-gray-400 text-sm">Top Region</p>
+        <h2 id="topRegion" class="text-2xl font-bold mt-2">N/A</h2>
+      </div>
+
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6 mt-8">
+      <div class="bg-[#111827] rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-xl font-semibold mb-4">Trend Breakdown</h2>
+        <canvas id="trendChart"></canvas>
+      </div>
+
+      <div class="bg-[#111827] rounded-2xl p-6 border border-gray-800">
+        <h2 class="text-xl font-semibold mb-4">Search Interest by Region</h2>
+        <canvas id="regionChart"></canvas>
+      </div>
+    </div>
+
+    <div class="mt-8 bg-[#111827] rounded-2xl p-6 border border-gray-800">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-semibold">Top Searches</h2>
+        <span class="text-gray-400 text-sm">Google Trends Inspired Analytics</span>
+      </div>
+
+      <div class="overflow-auto">
+        <table class="w-full">
+          <thead>
+            <tr class="text-left border-b border-gray-700">
+              <th class="pb-3">Rank</th>
+              <th class="pb-3">Keyword</th>
+              <th class="pb-3">Region</th>
+              <th class="pb-3">Interest</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+const trendCtx = document.getElementById('trendChart');
+const regionCtx = document.getElementById('regionChart');
+
+let trendChart = new Chart(trendCtx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Trend Score',
+      data: [],
+      borderWidth: 2
+    }]
+  }
+});
+
+let regionChart = new Chart(regionCtx, {
+  type: 'bar',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Search Interest',
+      data: [],
+      borderWidth: 1
+    }]
+  }
+});
+
+const sampleKeywords = [
+  "SM", "Gen Z", "AI", "Gaming", "Viral", "Netflix",
+  "Shopee", "TikTok", "Basketball", "Crypto"
+];
+
+function random(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+document.getElementById('searchBtn').addEventListener('click', () => {
+
+  const keyword = document.getElementById('keywordInput').value || "SM";
+  const selectedRegions = [...document.getElementById('regionSelect').selectedOptions].map(o => o.value);
+
+  const trendData = Array.from({length: 10}, () => random(20, 100));
+
+  trendChart.data.labels = [
+    "Week 1","Week 2","Week 3","Week 4",
+    "Week 5","Week 6","Week 7","Week 8","Week 9","Week 10"
+  ];
+  trendChart.data.datasets[0].data = trendData;
+  trendChart.update();
+
+  const regionData = selectedRegions.length > 0
+    ? selectedRegions.map(() => random(30, 100))
+    : [88, 70, 55, 42, 91];
+
+  const labels = selectedRegions.length > 0
+    ? selectedRegions
+    : ["NCR", "North Luzon", "South Luzon", "Visayas", "Mindanao"];
+
+  regionChart.data.labels = labels;
+  regionChart.data.datasets[0].data = regionData;
+  regionChart.update();
+
+  document.getElementById('searchVolume').innerText = random(50000, 900000);
+  document.getElementById('searchInterest').innerText = random(40, 100) + "%";
+  document.getElementById('trendChange').innerText = (Math.random() * 100).toFixed(1) + "%";
+  document.getElementById('topRegion').innerText = labels[0];
+
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = "";
+
+  sampleKeywords.forEach((item, index) => {
+    const row = `
+      <tr class="border-b border-gray-800">
+        <td class="py-3">${index + 1}</td>
+        <td class="py-3">${item}</td>
+        <td class="py-3">${labels[index % labels.length]}</td>
+        <td class="py-3">${random(50, 100)}%</td>
+      </tr>
+    `;
+    tbody.innerHTML += row;
+  });
+
+});
+</script>
+
+</body>
+</html>
